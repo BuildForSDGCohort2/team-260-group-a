@@ -4,31 +4,28 @@
   "description": "REST API for team-260-group-a",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js",
-    "startDev": "nodemon server.js"
+    "start": "node --env-file-if-exists=.env server.js",
+    "dev": "node --env-file-if-exists=.env --watch server.js",
+    "test": "node --env-file-if-exists=.env --test"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/BuildForSDGCohort2/team-260-group-a.git"
+    "url": "git+https://github.com/wbarnard81/team-260-group-a.git"
   },
   "keywords": [
     "Back-end"
   ],
   "author": "Werner Barnard",
   "license": "MIT",
-  "bugs": {
-    "url": "https://github.com/BuildForSDGCohort2/team-260-group-a/issues"
+  "private": true,
+  "engines": {
+    "node": ">=22.9"
   },
-  "homepage": "https://github.com/BuildForSDGCohort2/team-260-group-a#readme",
   "dependencies": {
-    "bcryptjs": "^2.4.3",
-    "dotenv": "^8.2.0",
-    "express": "^4.17.1",
-    "express-validator": "^6.6.1",
-    "jsonwebtoken": "^8.5.1",
-    "mongoose": "^5.10.0"
-  },
-  "devDependencies": {
-    "nodemon": "^2.0.4"
+    "bcryptjs": "^3.0.3",
+    "express": "^5.3.0",
+    "express-validator": "^7.3.2",
+    "jsonwebtoken": "^9.0.3",
+    "pg": "^8.23.1"
   }
 }

@@ -1,74 +1,45 @@
 const express = require("express");
-const router = express.Router();
-const { body, validationResult } = require("express-validator");
+const { body, matchedData } = require("express-validator");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 
-const User = require("../model/User");
+const users = require("../models/users");
+const validate = require("./validate");
 
-router.get("/", (req, res) => {
-  res.send("Users home page");
-});
+const router = express.Router();
+
+const WRONG_LOGIN = { message: "Username or Password incorrect" };
+
+const checkEmail = body("email").isString().trim().toLowerCase().isEmail();
+// bcrypt ignores everything after 72 bytes, so longer passwords are refused.
+const checkPassword = body("password")
+  .isString()
+  .isLength({ min: 6 })
+  .custom((value) => Buffer.byteLength(String(value)) <= 72);
 
 router.post(
   "/register",
-  [
-    body("name").isLength({ min: 6 }),
-    body("email").isEmail(),
-    body("password").isLength({ min: 6 })
-  ],
+  body("name").isString().trim().isLength({ min: 2, max: 255 }),
+  checkEmail,
+  checkPassword,
+  validate,
   async (req, res) => {
-    const errors = validationResult(req);
-    if (!errors.isEmpty()) {
-      return res.status(400).json({ errors: errors.array() });
-    }
-
-    const emailExist = await User.findOne({ email: req.body.email });
-    if (emailExist)
-      return res.status(400).send({ message: "Email already in use." });
-
-    const user = new User({
-      name: req.body.name,
-      email: req.body.email,
-      password: req.body.password
-    });
-
-    try {
-      const savedUser = await user.save();
-      res.send({ userId: savedUser._id });
-    } catch (error) {
-      res.status(400).send({ message: "Something went wrong." });
-    }
+    const { name, email, password } = matchedData(req);
+    const user = await users.create({ name, email, password: await bcrypt.hash(password, 10) });
+    if (!user) return res.status(400).json({ message: "Email already in use." });
+    res.json({ userId: user.id });
   }
 );
 
-router.post(
-  "/login",
-  [body("email").isEmail(), body("password").isLength({ min: 6 })],
-  async (req, res) => {
-    const errors = validationResult(req);
-    if (!errors.isEmpty()) {
-      return res.status(400).json({ errors: errors.array() });
-    }
-
-    const user = await User.findOne({ email: req.body.email });
-    if (!user)
-      return res
-        .status(400)
-        .send({ message: "Username or Password incorrect" });
-
-    const validPassword = await bcrypt.compare(
-      req.body.password,
-      user.password
-    );
-    if (!validPassword)
-      return res
-        .status(400)
-        .send({ message: "Username or Password incorrect" });
-
-    const token = jwt.sign({ _id: user._id }, process.env.TOKEN_SECRET);
-    res.header("auth-token", token).send(token);
+router.post("/login", checkEmail, checkPassword, validate, async (req, res) => {
+  const { email, password } = matchedData(req);
+  const user = await users.findByEmail(email);
+  if (!user || !(await bcrypt.compare(password, user.password))) {
+    return res.status(400).json(WRONG_LOGIN);
   }
-);
+
+  const token = jwt.sign({ id: user.id }, process.env.TOKEN_SECRET, { expiresIn: "7d" });
+  res.header("auth-token", token).send(token);
+});
 
 module.exports = router;
