@@ -1,37 +1,29 @@
-const express = require("express");
-const app = express();
-const mongoose = require("mongoose");
+for (const name of ["DATABASE_URL", "TOKEN_SECRET"]) {
+  if (!process.env[name]) {
+    console.error(`${name} is not set. See README.md.`);
+    process.exit(1);
+  }
+}
 
-const auth = require("./routes/verifyToken");
+const app = require("./app");
+const { pool, createTables } = require("./db");
 
-require("dotenv").config();
+const PORT = process.env.PORT || 3000;
 
-mongoose.connect(
-  process.env.DATABASE,
-  {
-    useNewUrlParser: true,
-    useUnifiedTopology: true
-  },
-  () => console.log("DB connection has been made.")
-);
+async function start() {
+  await createTables();
+  const server = app.listen(PORT, (error) => {
+    if (error) throw error;
+    console.log(`Server running on port ${PORT}`);
+  });
 
-app.use(express.json());
+  // Finish the requests in progress before a new version takes over.
+  for (const signal of ["SIGTERM", "SIGINT"]) {
+    process.once(signal, () => server.close(() => pool.end()));
+  }
+}
 
-//Routes
-const users = require("./routes/users");
-const products = require("./routes/products");
-
-app.get("/", (req, res) => {
-  res.send("Hello World!");
-});
-
-app.get("/secret", auth, (req, res) => {
-  res.send({ message: "You should not be able to see this." });
-});
-
-app.use("/api/users", users);
-app.use("/api/products", products);
-
-app.listen(process.env.PORT, () => {
-  console.log(`Server running on Port: ${process.env.PORT}`);
+start().catch((error) => {
+  console.error("Could not start:", error.message || error);
+  process.exit(1);
 });
